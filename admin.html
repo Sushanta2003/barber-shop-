@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sushanta the barber Co.</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="nav-wrap">
+      <a href="barber-shop.html" class="brand">SHARP<span class="dot">&amp;</span>STEADY</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="booking-section">
+      <div class="section-inner">
+        <div class="booking-card" id="adminLoginBox">
+          <h2>Admin Login</h2>
+          <p style="margin-bottom:12px;">Only authorized staff can access this section.</p>
+          <form id="adminLoginForm"
+            <label>Username<input type="text" name="username" required></label>
+            <label>Password<input type="password" name="password" required></label>
+            <button type="submit" class="btn btn-solid">Login</button>
+          </form>
+          <p id="adminMessage" class="booking-message"></p>
+        </div>
+
+        <div class="booking-card" id="adminPanel" style="display:none;">
+          <h2>Booking Approvals</h2>
+          <p>Approve or reject customer bookings from here.</p>
+          <div id="adminBookings" class="booking-list"></div>
+          <button id="logoutBtn" class="btn btn-outline" style="margin-top:12px;">Logout</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    var loginForm = document.getElementById('adminLoginForm');
+    var adminMessage = document.getElementById('adminMessage');
+    var adminLoginBox = document.getElementById('adminLoginBox');
+    var adminPanel = document.getElementById('adminPanel');
+    var adminBookings = document.getElementById('adminBookings');
+    var logoutBtn = document.getElementById('logoutBtn');
+
+    function showLogin(){
+      adminLoginBox.style.display = 'block';
+      adminPanel.style.display = 'none';
+    }
+
+    function showPanel(){
+      adminLoginBox.style.display = 'none';
+      adminPanel.style.display = 'block';
+    }
+
+    function loadAdminBookings(){
+      fetch('book.php', {
+        method:'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: new URLSearchParams({action: 'list'})
+      })
+        .then(function(res){ return res.json(); })
+        .then(function(data){
+          if(!data.success){
+            adminBookings.innerHTML = '<p>' + (data.message || 'Admin access required') + '</p>';
+            return;
+          }
+          adminBookings.innerHTML = '';
+          if(!data.bookings || !data.bookings.length){
+            adminBookings.innerHTML = '<p>No bookings found.</p>';
+            return;
+          }
+          data.bookings.forEach(function(item){
+            var div = document.createElement('div');
+            div.className = 'booking-item';
+            div.innerHTML = '<strong>' + item.name + ' — ' + item.service + '</strong>' +
+              '<div>' + item.date + ' at ' + item.time + '</div>' +
+              '<div>Phone: ' + item.phone + '</div>' +
+              '<div>Status: ' + item.status + '</div>' +
+              '<div class="booking-actions">' +
+                '<button class="approve-btn" data-id="' + item.id + '">Approve</button>' +
+                '<button class="reject-btn" data-id="' + item.id + '">Reject</button>' +
+              '</div>';
+            adminBookings.appendChild(div);
+          });
+        });
+    }
+
+    if(loginForm){
+      loginForm.addEventListener('submit', function(e){
+        e.preventDefault();
+        var formData = new FormData(loginForm);
+        var params = new URLSearchParams();
+        params.append('action', 'login');
+        params.append('username', formData.get('username'));
+        params.append('password', formData.get('password'));
+        adminMessage.textContent = 'Logging in...';
+        fetch('book.php', {
+          method:'POST',
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+          body: params
+        })
+          .then(function(res){ return res.json(); })
+          .then(function(data){
+            if(data.success){
+              showPanel();
+              loadAdminBookings();
+            } else {
+              adminMessage.textContent = data.message || 'Login failed.';
+            }
+          });
+      });
+    }
+
+    if(logoutBtn){
+      logoutBtn.addEventListener('click', function(){
+        fetch('book.php', {
+          method:'POST',
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+          body: new URLSearchParams({action: 'logout'})
+        })
+          .then(function(){
+            showLogin();
+            adminMessage.textContent = 'Logged out.';
+          });
+      });
+    }
+
+    adminBookings.addEventListener('click', function(e){
+      var button = e.target.closest('button');
+      if(!button) return;
+      var id = button.getAttribute('data-id');
+      var action = button.classList.contains('approve-btn') ? 'approve' : 'reject';
+      var params = new URLSearchParams();
+      params.append('action', action);
+      params.append('id', id);
+      fetch('book.php', {
+        method:'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: params
+      })
+        .then(function(){
+          loadAdminBookings();
+        });
+    });
+  </script>
+</body>
+</html>
